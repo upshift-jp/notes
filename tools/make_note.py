@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """UPSHIFT議事録（版2）: 普通のページの枠を表示し、本文だけを暗号化して枠の中に表示する。
 画面の丸ごと差し替え（document.write）はしない。
-使い方: make_note2.py <note.html> <note.pdf> <出力フォルダ> <コピー見出し> <PDF名> <保存キー> [鍵]"""
+使い方: [NOTE_BRAND=agile] make_note.py <note.html> <note.pdf> <出力フォルダ> <コピー見出し> <PDF名> <保存キー> [鍵]"""
 import sys, os, re, json, base64, secrets, string
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
@@ -81,15 +81,29 @@ function init(d){
   try{navigator.clipboard.writeText(t).then(function(){toast.textContent='コピーしました'},function(){toast.textContent='コピーできませんでした'})}catch(e){toast.textContent='コピーできませんでした'}
   setTimeout(function(){toast.textContent=''},2500)});
  document.querySelectorAll('.ch summary a.t').forEach(function(a){a.addEventListener('click',function(e){e.stopPropagation()})});
- var pb=document.getElementById('pdfbtn');
+ ['pdfbtn','pdfbtn2'].forEach(function(id){var pb=document.getElementById(id);
  if(pb){pb.hidden=false;pb.addEventListener('click',async function(){pb.textContent='準備中…';try{var buf=await open('note.pdf.json');
-  var url=URL.createObjectURL(new Blob([buf],{type:'application/pdf'}));var a=document.createElement('a');a.href=url;a.download=d.pdf;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url)},60000);pb.textContent='PDFで保存';}catch(e){pb.textContent='保存できませんでした';}});}
+  var url=URL.createObjectURL(new Blob([buf],{type:'application/pdf'}));var a=document.createElement('a');a.href=url;a.download=d.pdf;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url)},60000);pb.textContent='PDFをダウンロード';}catch(e){pb.textContent='保存できませんでした';}});}});
  if(location.hash.indexOf('&')<0){}
 }
 })();
 </script>
 </body></html>
 '''
+
+def agile(page):
+    """AGILEミーティングノート用：アップシフト表示を外し、AGILEのロゴ・HP・リンク画像に差し替える。"""
+    logo = SITE + 'brand/agile-logo.png'
+    page = page.replace('<title>UPSHIFT｜会議のまとめ</title>', '<title>AGILE｜ミーティングノート</title>')
+    page = page.replace('content="UPSHIFT｜会議のまとめ"', 'content="AGILE｜ミーティングノート"')
+    page = page.replace('アップシフト合同会社の会議のまとめページです。', '合同会社AGILEのミーティングノートです。')
+    page = page.replace('content="アップシフト合同会社"', 'content="合同会社AGILE"')
+    page = page.replace(SITE + 'og.png', SITE + 'og-agile.png')
+    page = page.replace('<div class="gate"><b>UPSHIFT</b>', '<div class="gate"><img src="' + logo + '" alt="AGILE" width="56" height="49" style="display:block;margin:0 auto 10px"><b>AGILE</b>')
+    page = re.sub(r'<div class="co"><b>UPSHIFT</b>.*?</div>\n東京都八王子市を拠点に、補助金・助成金を活用した中小企業の事業支援を行っています。',
+        '<div class="co"><img src="' + logo + '" alt="" width="28" height="24" style="align-self:center"><b>AGILE</b><span>合同会社AGILE</span><span><a href="https://agile-os.jp/">https://agile-os.jp/</a></span></div>\n', page, flags=re.S)
+    assert 'UPSHIFT' not in page and 'アップシフト' not in page, 'アップシフト表示が残っています'
+    return page
 
 def main():
     src, pdf, out, copy, pdfname, store = sys.argv[1:7]
@@ -105,6 +119,8 @@ def main():
     open(os.path.join(out, 'note.json'), 'w').write(enc(payload, k))
     open(os.path.join(out, 'note.pdf.json'), 'w').write(enc(open(pdf, 'rb').read(), k))
     page = PAGE.replace('__SITE__', SITE).replace('__CSS__', css).replace('__BAR__', bar)
+    if os.environ.get('NOTE_BRAND') == 'agile':
+        page = agile(page)
     open(os.path.join(out, 'index.html'), 'w', encoding='utf-8').write(page)
     print(k)
 
